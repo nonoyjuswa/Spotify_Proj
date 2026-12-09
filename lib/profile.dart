@@ -1,7 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'library.dart';
 import 'shared/bottom_bar.dart';
+
+void _openLibraryPlaylist(BuildContext context, String itemId) {
+  Navigator.push<void>(
+    context,
+    MaterialPageRoute<void>(
+      builder: (_) => LibraryItemDetailsPage(itemId: itemId),
+    ),
+  );
+}
 
 enum _ProfileMenuAction { share, copyName, edit }
 
@@ -35,24 +45,14 @@ const List<_ProfilePlaylist> _profilePlaylists = [
     '226 songs',
     Color(0xFF514475),
     Icons.favorite,
+    libraryItemId: 'liked_songs',
   ),
   _ProfilePlaylist(
     'Your Top Songs 2023',
     '0 likes  •  Public',
     Color(0xFF385B43),
     Icons.music_note,
-  ),
-  _ProfilePlaylist(
-    'My Favorites',
-    'Playlist  •  42 songs',
-    Color(0xFF76523F),
-    Icons.nightlight_round,
-  ),
-  _ProfilePlaylist(
-    'Late Night Vibes',
-    'Playlist  •  31 songs',
-    Color(0xFF34536B),
-    Icons.playlist_play,
+    libraryItemId: 'your_top_songs_2023',
   ),
 ];
 
@@ -69,8 +69,15 @@ class _ProfilePlaylist {
   final String subtitle;
   final Color color;
   final IconData icon;
+  final String? libraryItemId;
 
-  const _ProfilePlaylist(this.title, this.subtitle, this.color, this.icon);
+  const _ProfilePlaylist(
+    this.title,
+    this.subtitle,
+    this.color,
+    this.icon, {
+    this.libraryItemId,
+  });
 }
 
 class ProfileDetailsAvatar extends StatelessWidget {
@@ -90,16 +97,17 @@ class ProfileDetailsAvatar extends StatelessWidget {
     return CircleAvatar(
       radius: radius,
       backgroundColor: profile.avatarColor,
-      child: profile.avatarIcon == null
-          ? Text(
-              trimmedName.isEmpty ? '?' : trimmedName[0].toUpperCase(),
-              style: TextStyle(
-                color: Colors.black,
-                fontSize: radius,
-                fontWeight: FontWeight.w700,
-              ),
-            )
-          : Icon(profile.avatarIcon, color: Colors.white, size: radius),
+      child:
+          profile.avatarIcon == null
+              ? Text(
+                trimmedName.isEmpty ? '?' : trimmedName[0].toUpperCase(),
+                style: TextStyle(
+                  color: Colors.black,
+                  fontSize: radius,
+                  fontWeight: FontWeight.w700,
+                ),
+              )
+              : Icon(profile.avatarIcon, color: Colors.white, size: radius),
     );
   }
 }
@@ -127,9 +135,19 @@ class _ProfilePageState extends State<ProfilePage> {
     Navigator.push<void>(
       context,
       MaterialPageRoute<void>(
-        builder: (_) => _ProfilePlaylistsPage(
-          profileName: profileDetailsNotifier.value.name,
-        ),
+        builder:
+            (_) => _ProfilePlaylistsPage(
+              profileName: profileDetailsNotifier.value.name,
+            ),
+      ),
+    );
+  }
+
+  void _openArtist(LibraryItem artist) {
+    Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => LibraryItemDetailsPage(itemId: artist.id),
       ),
     );
   }
@@ -139,8 +157,9 @@ class _ProfilePageState extends State<ProfilePage> {
     await Clipboard.setData(ClipboardData(text: name));
     if (!mounted) return;
 
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('Profile name copied')));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Profile name copied')));
   }
 
   void _showShareProfileDialog() {
@@ -148,48 +167,49 @@ class _ProfilePageState extends State<ProfilePage> {
 
     showDialog<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: const Color(0xFF282828),
-        title: const Text(
-          'Share profile',
-          style: TextStyle(color: Colors.white),
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Share this profile by copying its name:',
-              style: TextStyle(color: Colors.white70),
+      builder:
+          (dialogContext) => AlertDialog(
+            backgroundColor: const Color(0xFF282828),
+            title: const Text(
+              'Share profile',
+              style: TextStyle(color: Colors.white),
             ),
-            const SizedBox(height: 8),
-            SelectableText(
-              name,
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w700,
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Share this profile by copying its name:',
+                  style: TextStyle(color: Colors.white70),
+                ),
+                const SizedBox(height: 8),
+                SelectableText(
+                  name,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('Close'),
               ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Close'),
+              TextButton(
+                onPressed: () async {
+                  await Clipboard.setData(ClipboardData(text: name));
+                  if (!mounted || !dialogContext.mounted) return;
+                  Navigator.pop(dialogContext);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Profile name copied')),
+                  );
+                },
+                child: const Text('Copy name'),
+              ),
+            ],
           ),
-          TextButton(
-            onPressed: () async {
-              await Clipboard.setData(ClipboardData(text: name));
-              if (!mounted || !dialogContext.mounted) return;
-              Navigator.pop(dialogContext);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Profile name copied')),
-              );
-            },
-            child: const Text('Copy name'),
-          ),
-        ],
-      ),
     );
   }
 
@@ -206,6 +226,8 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   Widget build(BuildContext context) {
     final profile = profileDetailsNotifier.value;
+    final recentArtists =
+        LibraryController.instance.recentArtists.take(3).toList();
 
     return Scaffold(
       backgroundColor: Colors.black,
@@ -319,56 +341,69 @@ class _ProfilePageState extends State<ProfilePage> {
                                 size: 24,
                                 color: Colors.grey.shade400,
                               ),
-                              itemBuilder: (context) => const [
-                                PopupMenuItem(
-                                  value: _ProfileMenuAction.share,
-                                  child: Row(
-                                    children: [
-                                      Icon(Icons.share, color: Colors.white70),
-                                      SizedBox(width: 12),
-                                      Flexible(
-                                        child: Text(
-                                          'Share profile',
-                                          style: TextStyle(color: Colors.white),
-                                        ),
+                              itemBuilder:
+                                  (context) => const [
+                                    PopupMenuItem(
+                                      value: _ProfileMenuAction.share,
+                                      child: Row(
+                                        children: [
+                                          Icon(
+                                            Icons.share,
+                                            color: Colors.white70,
+                                          ),
+                                          SizedBox(width: 12),
+                                          Flexible(
+                                            child: Text(
+                                              'Share profile',
+                                              style: TextStyle(
+                                                color: Colors.white,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
                                       ),
-                                    ],
-                                  ),
-                                ),
-                                PopupMenuItem(
-                                  value: _ProfileMenuAction.copyName,
-                                  child: Row(
-                                    children: [
-                                      Icon(Icons.copy, color: Colors.white70),
-                                      SizedBox(width: 12),
-                                      Flexible(
-                                        child: Text(
-                                          'Copy profile name',
-                                          style: TextStyle(color: Colors.white),
-                                        ),
+                                    ),
+                                    PopupMenuItem(
+                                      value: _ProfileMenuAction.copyName,
+                                      child: Row(
+                                        children: [
+                                          Icon(
+                                            Icons.copy,
+                                            color: Colors.white70,
+                                          ),
+                                          SizedBox(width: 12),
+                                          Flexible(
+                                            child: Text(
+                                              'Copy profile name',
+                                              style: TextStyle(
+                                                color: Colors.white,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
                                       ),
-                                    ],
-                                  ),
-                                ),
-                                PopupMenuItem(
-                                  value: _ProfileMenuAction.edit,
-                                  child: Row(
-                                    children: [
-                                      Icon(
-                                        Icons.edit_outlined,
-                                        color: Colors.white70,
+                                    ),
+                                    PopupMenuItem(
+                                      value: _ProfileMenuAction.edit,
+                                      child: Row(
+                                        children: [
+                                          Icon(
+                                            Icons.edit_outlined,
+                                            color: Colors.white70,
+                                          ),
+                                          SizedBox(width: 12),
+                                          Flexible(
+                                            child: Text(
+                                              'Edit profile',
+                                              style: TextStyle(
+                                                color: Colors.white,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
                                       ),
-                                      SizedBox(width: 12),
-                                      Flexible(
-                                        child: Text(
-                                          'Edit profile',
-                                          style: TextStyle(color: Colors.white),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
+                                    ),
+                                  ],
                             ),
                           ],
                         ),
@@ -389,7 +424,18 @@ class _ProfilePageState extends State<ProfilePage> {
 
                       ..._profilePlaylists
                           .take(2)
-                          .map((playlist) => _PlaylistRow(playlist: playlist)),
+                          .map(
+                            (playlist) => _PlaylistRow(
+                              playlist: playlist,
+                              onTap:
+                                  playlist.libraryItemId != null
+                                      ? () => _openLibraryPlaylist(
+                                        context,
+                                        playlist.libraryItemId!,
+                                      )
+                                      : null,
+                            ),
+                          ),
 
                       // See all playlists
                       Center(
@@ -436,75 +482,15 @@ class _ProfilePageState extends State<ProfilePage> {
                         padding: EdgeInsets.only(bottom: 24),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Column(
-                              children: [
-                                Container(
-                                  width: 96,
-                                  height: 96,
-                                  decoration: BoxDecoration(
-                                    color: Colors.grey.shade800,
-                                    shape: BoxShape.circle,
-                                  ),
-                                ),
-
-                                SizedBox(height: 8),
-
-                                Text(
-                                  'Jack Harlow',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ],
-                            ),
-
-                            Column(
-                              children: [
-                                Container(
-                                  width: 96,
-                                  height: 96,
-                                  decoration: BoxDecoration(
-                                    color: Colors.grey.shade800,
-                                    shape: BoxShape.circle,
-                                  ),
-                                ),
-                                SizedBox(height: 8),
-                                Text(
-                                  'Kid Cudi',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ],
-                            ),
-
-                            Column(
-                              children: [
-                                Container(
-                                  width: 96,
-                                  height: 96,
-                                  decoration: BoxDecoration(
-                                    color: Colors.grey.shade800,
-                                    shape: BoxShape.circle,
-                                  ),
-                                ),
-                                SizedBox(height: 8),
-                                Text(
-                                  'Artist Name',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
+                          children:
+                              recentArtists
+                                  .map(
+                                    (artist) => _ProfileArtistTile(
+                                      artist: artist,
+                                      onTap: () => _openArtist(artist),
+                                    ),
+                                  )
+                                  .toList(),
                         ),
                       ),
                     ],
@@ -552,9 +538,10 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final initial = _nameController.text.trim().isEmpty
-        ? '?'
-        : _nameController.text.trim()[0].toUpperCase();
+    final initial =
+        _nameController.text.trim().isEmpty
+            ? '?'
+            : _nameController.text.trim()[0].toUpperCase();
 
     return AlertDialog(
       backgroundColor: const Color(0xFF282828),
@@ -587,41 +574,44 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
             const SizedBox(height: 12),
             Wrap(
               spacing: 12,
-              children: _avatarStyles.map((style) {
-                final selected = style == _selectedStyle;
-                return Tooltip(
-                  message: style.label,
-                  child: InkWell(
-                    onTap: () => setState(() => _selectedStyle = style),
-                    customBorder: const CircleBorder(),
-                    child: Container(
-                      padding: const EdgeInsets.all(3),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: selected
-                              ? const Color(0xFF1DB954)
-                              : Colors.transparent,
-                          width: 2,
+              children:
+                  _avatarStyles.map((style) {
+                    final selected = style == _selectedStyle;
+                    return Tooltip(
+                      message: style.label,
+                      child: InkWell(
+                        onTap: () => setState(() => _selectedStyle = style),
+                        customBorder: const CircleBorder(),
+                        child: Container(
+                          padding: const EdgeInsets.all(3),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color:
+                                  selected
+                                      ? const Color(0xFF1DB954)
+                                      : Colors.transparent,
+                              width: 2,
+                            ),
+                          ),
+                          child: CircleAvatar(
+                            radius: 22,
+                            backgroundColor: style.color,
+                            child:
+                                style.icon == null
+                                    ? Text(
+                                      initial,
+                                      style: const TextStyle(
+                                        color: Colors.black,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    )
+                                    : Icon(style.icon, color: Colors.white),
+                          ),
                         ),
                       ),
-                      child: CircleAvatar(
-                        radius: 22,
-                        backgroundColor: style.color,
-                        child: style.icon == null
-                            ? Text(
-                                initial,
-                                style: const TextStyle(
-                                  color: Colors.black,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              )
-                            : Icon(style.icon, color: Colors.white),
-                      ),
-                    ),
-                  ),
-                );
-              }).toList(),
+                    );
+                  }).toList(),
             ),
           ],
         ),
@@ -632,18 +622,19 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
           child: const Text('Cancel'),
         ),
         FilledButton(
-          onPressed: _nameController.text.trim().isEmpty
-              ? null
-              : () {
-                  Navigator.pop(
-                    context,
-                    ProfileDetails(
-                      name: _nameController.text.trim(),
-                      avatarColor: _selectedStyle.color,
-                      avatarIcon: _selectedStyle.icon,
-                    ),
-                  );
-                },
+          onPressed:
+              _nameController.text.trim().isEmpty
+                  ? null
+                  : () {
+                    Navigator.pop(
+                      context,
+                      ProfileDetails(
+                        name: _nameController.text.trim(),
+                        avatarColor: _selectedStyle.color,
+                        avatarIcon: _selectedStyle.icon,
+                      ),
+                    );
+                  },
           child: const Text('Save'),
         ),
       ],
@@ -653,46 +644,98 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
 
 class _PlaylistRow extends StatelessWidget {
   final _ProfilePlaylist playlist;
+  final VoidCallback? onTap;
 
-  const _PlaylistRow({required this.playlist});
+  const _PlaylistRow({required this.playlist, this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      child: Row(
-        children: [
-          Container(
-            width: 56,
-            height: 56,
-            decoration: BoxDecoration(
-              color: playlist.color,
-              borderRadius: BorderRadius.circular(4),
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 14),
+        child: Row(
+          children: [
+            Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(
+                color: playlist.color,
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: Icon(playlist.icon, color: Colors.white),
             ),
-            child: Icon(playlist.icon, color: Colors.white),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  playlist.title,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    playlist.title,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  playlist.subtitle,
-                  style: TextStyle(color: Colors.grey.shade400, fontSize: 12),
-                ),
-              ],
+                  const SizedBox(height: 2),
+                  Text(
+                    playlist.subtitle,
+                    style: TextStyle(color: Colors.grey.shade400, fontSize: 12),
+                  ),
+                ],
+              ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ProfileArtistTile extends StatelessWidget {
+  final LibraryItem artist;
+  final VoidCallback onTap;
+
+  const _ProfileArtistTile({required this.artist, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final imageAsset = artist.imageAsset;
+
+    return Tooltip(
+      message: 'Open ${artist.title}',
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: SizedBox(
+          width: 96,
+          child: Column(
+            children: [
+              CircleAvatar(
+                radius: 48,
+                backgroundColor: artist.color,
+                backgroundImage:
+                    imageAsset == null ? null : AssetImage(imageAsset),
+                child:
+                    imageAsset == null
+                        ? Icon(artist.icon, color: Colors.white, size: 40)
+                        : null,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                artist.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -723,7 +766,14 @@ class _ProfilePlaylistsPage extends StatelessWidget {
             ),
           ),
           ..._profilePlaylists.map(
-            (playlist) => _PlaylistRow(playlist: playlist),
+            (playlist) => _PlaylistRow(
+              playlist: playlist,
+              onTap:
+                  playlist.libraryItemId != null
+                      ? () =>
+                          _openLibraryPlaylist(context, playlist.libraryItemId!)
+                      : null,
+            ),
           ),
         ],
       ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'library.dart';
 import 'shared/profile_avatar.dart';
 import 'shared/constants.dart';
 
@@ -26,7 +27,7 @@ class _SearchPageState extends State<SearchPage> {
       'Festivals',
       'Nearby events',
     ]),
-    _Category('K-Pop ON! (온)\nHub', Color(0xFF2D46B9), [
+    _Category('K-Pop ON! (온)\nHub', Color.fromARGB(255, 4, 6, 14), [
       'New releases',
       'Fan favorites',
       'K-Pop playlists',
@@ -39,7 +40,7 @@ class _SearchPageState extends State<SearchPage> {
   ];
 
   static const List<_Category> _moreCategories = [
-    _Category('Upcoming\nreleases', Color(0xFF0D6B4F), [
+    _Category('Upcoming\nreleases', Color.fromARGB(255, 105, 162, 145), [
       'Coming soon',
       'New albums',
       'Release Radar',
@@ -113,31 +114,36 @@ class _SearchPageState extends State<SearchPage> {
   void _showQrCodeInfo() {
     showDialog<void>(
       context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xFF282828),
-        title: const Text(
-          'Scan QR codes',
-          style: TextStyle(color: Colors.white),
-        ),
-        content: const Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.qr_code_scanner, color: Color(0xFF1ED760), size: 56),
-            SizedBox(height: 16),
-            Text(
-              'QR code scanning will be available here. Camera access is not enabled yet.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.white70),
+      builder:
+          (context) => AlertDialog(
+            backgroundColor: const Color(0xFF282828),
+            title: const Text(
+              'Scan QR codes',
+              style: TextStyle(color: Colors.white),
             ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Got it'),
+            content: const Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.qr_code_scanner,
+                  color: Color.fromARGB(255, 72, 194, 115),
+                  size: 56,
+                ),
+                SizedBox(height: 16),
+                Text(
+                  'Camera access is not enabled yet.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.white70),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Got it'),
+              ),
+            ],
           ),
-        ],
-      ),
     );
   }
 
@@ -305,6 +311,12 @@ class _SongItem {
   const _SongItem(this.title, this.artist, this.color);
 }
 
+void _showUnavailableMessage(BuildContext context) {
+  ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+    const SnackBar(content: Text('not available in this version')),
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Widgets
 // ---------------------------------------------------------------------------
@@ -318,10 +330,11 @@ class _SongSearchResults extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final normalizedQuery = query.trim().toLowerCase();
-    final matches = songs.where((song) {
-      return song.title.toLowerCase().contains(normalizedQuery) ||
-          song.artist.toLowerCase().contains(normalizedQuery);
-    }).toList();
+    final matches =
+        songs.where((song) {
+          return song.title.toLowerCase().contains(normalizedQuery) ||
+              song.artist.toLowerCase().contains(normalizedQuery);
+        }).toList();
 
     if (matches.isEmpty) {
       return Padding(
@@ -384,7 +397,11 @@ class _SongSearchResults extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(color: Colors.white70),
             ),
-            trailing: const Icon(Icons.more_vert, color: Colors.white70),
+            trailing: IconButton(
+              onPressed: () => _showUnavailableMessage(context),
+              tooltip: 'More options',
+              icon: const Icon(Icons.more_vert, color: Colors.white70),
+            ),
           ),
         ),
       ],
@@ -398,14 +415,17 @@ class _SectionTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(kPagePadding, 16, kPagePadding, 12),
-      child: Text(
-        text,
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 18,
-          fontWeight: FontWeight.w800,
+    return InkWell(
+      onTap: () => _showUnavailableMessage(context),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(kPagePadding, 16, kPagePadding, 12),
+        child: Text(
+          text,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 18,
+            fontWeight: FontWeight.w800,
+          ),
         ),
       ),
     );
@@ -562,33 +582,82 @@ class _CategoryBrowsePage extends StatelessWidget {
               ),
               itemBuilder: (context, index) {
                 final highlight = category.highlights[index];
-                return Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF282828),
+                return Material(
+                  color: const Color(0xFF282828),
+                  borderRadius: BorderRadius.circular(8),
+                  child: InkWell(
                     borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Icon(Icons.graphic_eq, color: category.color, size: 26),
-                      Text(
-                        highlight,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                          builder:
+                              (_) => _CategorySongsPage(highlight: highlight),
                         ),
+                      );
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Icon(
+                            Icons.graphic_eq,
+                            color: category.color,
+                            size: 26,
+                          ),
+                          Text(
+                            highlight,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 );
               },
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CategorySongsPage extends StatelessWidget {
+  final String highlight;
+
+  const _CategorySongsPage({required this.highlight});
+
+  @override
+  Widget build(BuildContext context) {
+    final songs = LibraryController.instance.catalogTracks;
+
+    return Scaffold(
+      backgroundColor: const Color(0xFF121212),
+      appBar: AppBar(
+        backgroundColor: const Color(0xFF121212),
+        title: Text(
+          highlight,
+          style: const TextStyle(color: Colors.white, fontSize: 16),
+        ),
+        iconTheme: const IconThemeData(color: Colors.white),
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.only(top: 8, bottom: 24),
+        child: _SongSearchResults(
+          query: '',
+          songs:
+              songs
+                  .map((song) => _SongItem(song.title, song.artist, song.color))
+                  .toList(),
         ),
       ),
     );
@@ -619,10 +688,11 @@ class _HorizontalCards extends StatelessWidget {
                 Navigator.push(
                   context,
                   MaterialPageRoute<void>(
-                    builder: (_) => _RecommendationDetailsPage(
-                      item: item,
-                      isEpisode: isEpisode,
-                    ),
+                    builder:
+                        (_) => _RecommendationDetailsPage(
+                          item: item,
+                          isEpisode: isEpisode,
+                        ),
                   ),
                 );
               },
@@ -734,21 +804,38 @@ class _RecommendationDetailsPage extends StatelessWidget {
             const SizedBox(height: 24),
             Row(
               children: [
-                Container(
-                  width: 56,
-                  height: 56,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFF1ED760),
-                    shape: BoxShape.circle,
+                IconButton(
+                  onPressed: () => _showUnavailableMessage(context),
+                  tooltip: 'Play',
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 56,
+                    height: 56,
                   ),
-                  child: const Icon(
-                    Icons.play_arrow,
-                    color: Colors.black,
-                    size: 36,
+                  icon: Container(
+                    width: 56,
+                    height: 56,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFF1ED760),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.play_arrow,
+                      color: Colors.black,
+                      size: 36,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 16),
-                const Icon(Icons.more_horiz, color: Colors.white70, size: 30),
+                IconButton(
+                  onPressed: () => _showUnavailableMessage(context),
+                  tooltip: 'More options',
+                  icon: const Icon(
+                    Icons.more_horiz,
+                    color: Colors.white70,
+                    size: 30,
+                  ),
+                ),
               ],
             ),
           ],
