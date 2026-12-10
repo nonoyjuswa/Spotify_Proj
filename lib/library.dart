@@ -1743,6 +1743,17 @@ class _CreatePlaylistDialogState extends State<_CreatePlaylistDialog> {
   }
 }
 
+class LibraryItemDetailsPage extends StatelessWidget {
+  final String itemId;
+  const LibraryItemDetailsPage({super.key, required this.itemId});
+
+  @override
+  Widget build(BuildContext context) => _LibraryDetailPage(
+        itemId: itemId,
+        controller: LibraryController.instance,
+      );
+}
+
 class _LibraryDetailPage extends StatefulWidget {
   final String itemId;
   final LibraryController controller;

@@ -294,11 +294,10 @@ class _MenuRow extends StatelessWidget {
     this.icon,
     this.leading,
     required this.title,
-    this.subtitle,
     this.trailing,
     this.titleSize = 18,
     this.onTap,
-  });
+  }) : subtitle = null;
 
   @override
   Widget build(BuildContext context) {
